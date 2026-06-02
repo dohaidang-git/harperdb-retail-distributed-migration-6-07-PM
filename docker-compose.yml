@@ -1,0 +1,136 @@
+services:
+  harperdb-node-2:
+    image: harperdb/harperdb:4.7.15
+    container_name: harperdb-node-2
+    hostname: hdb-node-tai
+    restart: unless-stopped
+    environment:
+      HDB_ADMIN_USERNAME: ${HDB_ADMIN_USERNAME:-admin}
+      HDB_ADMIN_PASSWORD: ${HDB_ADMIN_PASSWORD:-admin}
+      CLUSTERING_ENABLED: "true"
+      CLUSTERING_USER: ${CLUSTERING_USER:-cluster_admin}
+      CLUSTERING_PASSWORD: ${CLUSTERING_PASSWORD:-cluster_admin}
+      CLUSTERING_NODENAME: ${CLUSTERING_NODENAME:-hdb-node-tai}
+    ports:
+      - "9925:9925"
+      - "9926:9926"
+      - "9932:9932"
+    volumes:
+      - harperdb-node-2-data-4715:/home/harperdb/hdb
+
+  postgres:
+    image: postgres:16
+    container_name: retail-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-retail_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-retail_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retail_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - retail-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-retail_user} -d ${POSTGRES_DB:-retail_dw}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow-db:
+    image: postgres:16
+    container_name: retail-airflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    volumes:
+      - airflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow-init:
+    image: apache/airflow:2.10.5
+    container_name: retail-airflow-init
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment: &airflow-common-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+      _PIP_ADDITIONAL_REQUIREMENTS: psycopg2-binary requests
+      RETAIL_CSV_DIR: /opt/airflow/project/data/raw/retail_dw
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-retail_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-retail_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retail_password}
+      RETAIL_TRUNCATE_BEFORE_LOAD: "true"
+      HDB_NODE1_URL: ${HDB_NODE1_URL:-http://100.121.239.36:9925}
+      HDB_NODE2_URL: ${HDB_NODE2_URL:-http://100.102.38.113:9925}
+      HDB_NODE3_URL: ${HDB_NODE3_URL:-http://100.98.185.100:9925}
+      HDB_ADMIN_USERNAME: ${HDB_ADMIN_USERNAME:-admin}
+      HDB_ADMIN_PASSWORD: ${HDB_ADMIN_PASSWORD:-admin}
+      HDB_RETAIL_SCHEMA: ${HDB_RETAIL_SCHEMA:-retail_migration}
+      HDB_BATCH_SIZE: ${HDB_BATCH_SIZE:-1000}
+      HDB_CLEANUP_RETAIL_ORDERS_BEFORE_LOAD: ${HDB_CLEANUP_RETAIL_ORDERS_BEFORE_LOAD:-false}
+    volumes: &airflow-common-volumes
+      - ./etl/airflow/dags:/opt/airflow/dags
+      - ./data:/opt/airflow/project/data
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username admin \
+          --password admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com || true
+
+  airflow-webserver:
+    image: apache/airflow:2.10.5
+    container_name: retail-airflow-webserver
+    restart: unless-stopped
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *airflow-common-env
+    volumes: *airflow-common-volumes
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  airflow-scheduler:
+    image: apache/airflow:2.10.5
+    container_name: retail-airflow-scheduler
+    restart: unless-stopped
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *airflow-common-env
+    volumes: *airflow-common-volumes
+    command: scheduler
+
+volumes:
+  harperdb-node-2-data-4715:
+  retail-postgres-data:
+  airflow-postgres-data:

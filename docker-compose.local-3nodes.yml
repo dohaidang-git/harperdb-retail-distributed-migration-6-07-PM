@@ -1,0 +1,72 @@
+services:
+  harper-node-1:
+    image: harperfast/harper:latest
+    container_name: harper-node-1
+    hostname: harper-node-1
+    environment:
+      DEFAULTS_MODE: dev
+      HDB_ADMIN_USERNAME: HDB_ADMIN
+      HDB_ADMIN_PASSWORD: password
+      NODE_HOSTNAME: 0.0.0.0
+      REPLICATION_HOSTNAME: harper-node-1
+    ports:
+      - "9925:9925"
+      - "9926:9926"
+      - "9933:9933"
+    volumes:
+      - harper-node-1-data:/home/harperdb/harper
+      - harper-node-1-dev:/home/harperdb/dev
+    networks:
+      - harper-cluster
+
+  harper-node-2:
+    image: harperfast/harper:latest
+    container_name: harper-node-2
+    hostname: harper-node-2
+    environment:
+      DEFAULTS_MODE: dev
+      HDB_ADMIN_USERNAME: HDB_ADMIN
+      HDB_ADMIN_PASSWORD: password
+      NODE_HOSTNAME: 0.0.0.0
+      REPLICATION_HOSTNAME: harper-node-2
+    ports:
+      - "9927:9925"
+      - "9928:9926"
+      - "9934:9933"
+    volumes:
+      - harper-node-2-data:/home/harperdb/harper
+      - harper-node-2-dev:/home/harperdb/dev
+    networks:
+      - harper-cluster
+
+  harper-node-3:
+    image: harperfast/harper:latest
+    container_name: harper-node-3
+    hostname: harper-node-3
+    environment:
+      DEFAULTS_MODE: dev
+      HDB_ADMIN_USERNAME: HDB_ADMIN
+      HDB_ADMIN_PASSWORD: password
+      NODE_HOSTNAME: 0.0.0.0
+      REPLICATION_HOSTNAME: harper-node-3
+    ports:
+      - "9929:9925"
+      - "9930:9926"
+      - "9935:9933"
+    volumes:
+      - harper-node-3-data:/home/harperdb/harper
+      - harper-node-3-dev:/home/harperdb/dev
+    networks:
+      - harper-cluster
+
+networks:
+  harper-cluster:
+    name: harper-cluster
+
+volumes:
+  harper-node-1-data:
+  harper-node-1-dev:
+  harper-node-2-data:
+  harper-node-2-dev:
+  harper-node-3-data:
+  harper-node-3-dev:
