@@ -1,0 +1,30 @@
+# Environment and secrets
+.env
+.env.*
+!.env.machine2.example
+
+# Large local datasets
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+
+# Runtime and generated files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Docker/local state
+hdb/
+*.log
+
+# Packaged archives
+packages/*.tar.gz
+packages/*.zip
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+logs/
